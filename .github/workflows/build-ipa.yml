@@ -1,0 +1,74 @@
+name: 构建 IPA（签名测试用）
+
+on:
+  push:
+    branches:
+      - optimize-screenshot-recognition
+      - main
+    paths:
+      - "Sources/**"
+      - "tools/**"
+      - "build.sh"
+      - ".github/workflows/build-ipa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 运行解析测试并构建 IPA
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 显示工具链版本并选择最新 Xcode
+        run: |
+          sw_vers
+          ls /Applications | grep Xcode || true
+          LATEST_XCODE="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$LATEST_XCODE" ]; then
+            echo "选择 Xcode: $LATEST_XCODE"
+            sudo xcode-select -s "$LATEST_XCODE"
+          fi
+          xcodebuild -version
+          swiftc --version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: 运行解析测试
+        run: bash tools/test.sh 2>&1 | tee parser-tests.log
+
+      - name: 构建 IPA（先用 Xcode 自带 SDK，失败再用项目 SDK）
+        run: |
+          set +e
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)" bash ./build.sh 2>&1 | tee build-xcode-sdk.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo "Xcode 自带 SDK 构建失败，改用项目 fetch_sdk.sh 下载的 SDK 重试"
+            bash tools/fetch_sdk.sh
+            SDK="$PWD/tools/sdk/iPhoneOS27.2.sdk" bash ./build.sh 2>&1 | tee build-project-sdk.log
+            STATUS=${PIPESTATUS[0]}
+          fi
+          exit "$STATUS"
+
+      - name: 上传 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7jizhang-ipa
+          path: build/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 上传构建日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            parser-tests.log
+            build-xcode-sdk.log
+            build-project-sdk.log
+          if-no-files-found: ignore
+          retention-days: 7
