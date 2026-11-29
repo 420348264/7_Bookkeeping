@@ -41,6 +41,7 @@ swiftc "${SWIFT_FLAGS[@]}" $SOURCES_WIDGET "$ATTR_FILE" \
 echo "   ok: $(du -h "$APP/PlugIns/SevenWidgets.appex/SevenWidgets" | cut -f1)"
 
 echo "==> 生成图标"
+python3 -c "import PIL, numpy" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow numpy || python3 -m pip install --quiet --user pillow numpy || true
 python3 "$ROOT/tools/make_icon.py" "$BUILD/icons"
 ICON_DIR="$BUILD/icons"
 ic() { cp "$ICON_DIR/$1" "$APP/$2"; }
