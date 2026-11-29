@@ -14,7 +14,7 @@ enum Theme {
 
 // MARK: - 背景：柔和光晕，衬托液态玻璃
 struct AppBackground: View {
-    private var _scheme = Environment(\.colorScheme)
+    var _scheme = Environment(\.colorScheme)
     private var scheme: ColorScheme { _scheme.wrappedValue }
 
     var body: some View {

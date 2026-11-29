@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct CategoryManageView: View {
-    private var _dismiss = Environment(\.dismiss)
+    var _dismiss = Environment(\.dismiss)
     private var dismiss: DismissAction { _dismiss.wrappedValue }
-    private var _kind: State<EntryKind>
+    var _kind: State<EntryKind>
     private var kind: EntryKind { get { _kind.wrappedValue } nonmutating set { _kind.wrappedValue = newValue } }
-    private var _name = State(wrappedValue: "")
+    var _name = State(wrappedValue: "")
     private var name: String { get { _name.wrappedValue } nonmutating set { _name.wrappedValue = newValue } }
-    private var _error = State(wrappedValue: "")
+    var _error = State(wrappedValue: "")
     private var error: String { get { _error.wrappedValue } nonmutating set { _error.wrappedValue = newValue } }
     init(initialKind: EntryKind = .expense) { _kind = State(wrappedValue: initialKind) }
 

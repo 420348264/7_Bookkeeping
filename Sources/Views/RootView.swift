@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct RootView: View {
-    private var _store = State(wrappedValue: LedgerStore.shared)
+    var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { get { _store.wrappedValue } nonmutating set { _store.wrappedValue = newValue } }
-    private var _bookkeeper = State(wrappedValue: AutoBookkeeper.shared)
+    var _bookkeeper = State(wrappedValue: AutoBookkeeper.shared)
     private var bookkeeper: AutoBookkeeper { get { _bookkeeper.wrappedValue } nonmutating set { _bookkeeper.wrappedValue = newValue } }
-    private var _showCompose = State(wrappedValue: false)
+    var _showCompose = State(wrappedValue: false)
     private var showCompose: Bool { get { _showCompose.wrappedValue } nonmutating set { _showCompose.wrappedValue = newValue } }
-    private var _selectedTab = State(wrappedValue: 0)
+    var _selectedTab = State(wrappedValue: 0)
     private var selectedTab: Int { get { _selectedTab.wrappedValue } nonmutating set { _selectedTab.wrappedValue = newValue } }
 
     var body: some View {

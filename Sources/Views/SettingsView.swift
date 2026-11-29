@@ -2,25 +2,25 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
-    private var _store = State(wrappedValue: LedgerStore.shared)
+    var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { _store.wrappedValue }
-    private var _bookkeeper = State(wrappedValue: AutoBookkeeper.shared)
+    var _bookkeeper = State(wrappedValue: AutoBookkeeper.shared)
     private var bookkeeper: AutoBookkeeper { _bookkeeper.wrappedValue }
-    private var _liveActivity = State(wrappedValue: LiveActivityController.shared)
+    var _liveActivity = State(wrappedValue: LiveActivityController.shared)
     private var liveActivity: LiveActivityController { _liveActivity.wrappedValue }
-    private var _backup = State(wrappedValue: BackupService.shared)
+    var _backup = State(wrappedValue: BackupService.shared)
     private var backup: BackupService { _backup.wrappedValue }
-    private var _accounts = State(wrappedValue: Accounts.shared)
+    var _accounts = State(wrappedValue: Accounts.shared)
     private var accounts: Accounts { _accounts.wrappedValue }
-    private var _update = State(wrappedValue: UpdateChecker.shared)
+    var _update = State(wrappedValue: UpdateChecker.shared)
     private var update: UpdateChecker { _update.wrappedValue }
-    private var _notify = State(wrappedValue: NotificationService.shared)
+    var _notify = State(wrappedValue: NotificationService.shared)
     private var notify: NotificationService { _notify.wrappedValue }
-    private var _showClearAlert = State(wrappedValue: false)
+    var _showClearAlert = State(wrappedValue: false)
     private var showClearAlert: Bool { get { _showClearAlert.wrappedValue } nonmutating set { _showClearAlert.wrappedValue = newValue } }
-    private var _exportURL = State<URL?>(wrappedValue: nil)
+    var _exportURL = State<URL?>(wrappedValue: nil)
     private var exportURL: URL? { get { _exportURL.wrappedValue } nonmutating set { _exportURL.wrappedValue = newValue } }
-    private var _showShare = State(wrappedValue: false)
+    var _showShare = State(wrappedValue: false)
     private var showShare: Bool { get { _showShare.wrappedValue } nonmutating set { _showShare.wrappedValue = newValue } }
 
     var body: some View {

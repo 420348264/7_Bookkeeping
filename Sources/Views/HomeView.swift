@@ -2,22 +2,22 @@ import SwiftUI
 import PhotosUI
 
 struct HomeView: View {
-    private var _showCompose: Binding<Bool>
+    var _showCompose: Binding<Bool>
     private var showCompose: Bool { get { _showCompose.wrappedValue } nonmutating set { _showCompose.wrappedValue = newValue } }
 
-    private var _store = State(wrappedValue: LedgerStore.shared)
+    var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { get { _store.wrappedValue } nonmutating set { _store.wrappedValue = newValue } }
-    private var _bookkeeper = State(wrappedValue: AutoBookkeeper.shared)
+    var _bookkeeper = State(wrappedValue: AutoBookkeeper.shared)
     private var bookkeeper: AutoBookkeeper { get { _bookkeeper.wrappedValue } nonmutating set { _bookkeeper.wrappedValue = newValue } }
-    private var _photoItem = State<PhotosPickerItem?>(wrappedValue: nil)
+    var _photoItem = State<PhotosPickerItem?>(wrappedValue: nil)
     private var photoItem: PhotosPickerItem? { get { _photoItem.wrappedValue } nonmutating set { _photoItem.wrappedValue = newValue } }
-    private var _showPasteSheet = State(wrappedValue: false)
+    var _showPasteSheet = State(wrappedValue: false)
     private var showPasteSheet: Bool { get { _showPasteSheet.wrappedValue } nonmutating set { _showPasteSheet.wrappedValue = newValue } }
-    private var _pasteText = State(wrappedValue: "")
+    var _pasteText = State(wrappedValue: "")
     private var pasteText: String { get { _pasteText.wrappedValue } nonmutating set { _pasteText.wrappedValue = newValue } }
-    private var _isParsing = State(wrappedValue: false)
+    var _isParsing = State(wrappedValue: false)
     private var isParsing: Bool { get { _isParsing.wrappedValue } nonmutating set { _isParsing.wrappedValue = newValue } }
-    private var _appeared = State(wrappedValue: false)
+    var _appeared = State(wrappedValue: false)
     private var appeared: Bool { get { _appeared.wrappedValue } nonmutating set { _appeared.wrappedValue = newValue } }
 
     init(showCompose: Binding<Bool>) {
@@ -393,9 +393,9 @@ struct HomeView: View {
 // MARK: - 账目行
 struct EntryRow: View {
     var entry: Entry
-    private var _showDetail = State(wrappedValue: false)
+    var _showDetail = State(wrappedValue: false)
     private var showDetail: Bool { get { _showDetail.wrappedValue } nonmutating set { _showDetail.wrappedValue = newValue } }
-    private var _store = State(wrappedValue: LedgerStore.shared)
+    var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { get { _store.wrappedValue } nonmutating set { _store.wrappedValue = newValue } }
 
     var body: some View {
@@ -461,13 +461,13 @@ struct EntryRow: View {
 
 // MARK: - 详情
 struct EntryDetailView: View {
-    private var _entry: State<Entry>
+    var _entry: State<Entry>
     private var entry: Entry { get { _entry.wrappedValue } nonmutating set { _entry.wrappedValue = newValue } }
-    private var _showCategoryManager = State(wrappedValue: false)
+    var _showCategoryManager = State(wrappedValue: false)
     private var showCategoryManager: Bool { get { _showCategoryManager.wrappedValue } nonmutating set { _showCategoryManager.wrappedValue = newValue } }
-    private var _dismiss = Environment(\.dismiss)
+    var _dismiss = Environment(\.dismiss)
     private var dismiss: DismissAction { _dismiss.wrappedValue }
-    private var _store = State(wrappedValue: LedgerStore.shared)
+    var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { get { _store.wrappedValue } nonmutating set { _store.wrappedValue = newValue } }
 
     init(entry: Entry) {

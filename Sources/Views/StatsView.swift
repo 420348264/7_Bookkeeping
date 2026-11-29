@@ -2,11 +2,11 @@ import SwiftUI
 import Charts
 
 struct StatsView: View {
-    private var _store = State(wrappedValue: LedgerStore.shared)
+    var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { get { _store.wrappedValue } nonmutating set { _store.wrappedValue = newValue } }
-    private var _period = State(wrappedValue: Period.month)
+    var _period = State(wrappedValue: Period.month)
     private var period: Period { get { _period.wrappedValue } nonmutating set { _period.wrappedValue = newValue } }
-    private var _anchor = State(wrappedValue: Date())
+    var _anchor = State(wrappedValue: Date())
     private var anchor: Date { get { _anchor.wrappedValue } nonmutating set { _anchor.wrappedValue = newValue } }
 
     private var range: DateInterval { period.range(containing: anchor) }

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct BalanceAuditView: View {
     private var store: LedgerStore { LedgerStore.shared }
-    private var _confirming = State(wrappedValue: false)
+    var _confirming = State(wrappedValue: false)
     private var confirming: Bool { get { _confirming.wrappedValue } nonmutating set { _confirming.wrappedValue = newValue } }
 
     var body: some View {
@@ -38,15 +38,15 @@ struct BalanceAuditView: View {
 
 struct TransferView: View {
     @Environment(\.dismiss) private var dismiss
-    private var _from = State(wrappedValue: "wechat")
+    var _from = State(wrappedValue: "wechat")
     private var from: String { get { _from.wrappedValue } nonmutating set { _from.wrappedValue = newValue } }
-    private var _to = State(wrappedValue: "alipay")
+    var _to = State(wrappedValue: "alipay")
     private var to: String { get { _to.wrappedValue } nonmutating set { _to.wrappedValue = newValue } }
-    private var _amount = State(wrappedValue: "")
+    var _amount = State(wrappedValue: "")
     private var amount: String { get { _amount.wrappedValue } nonmutating set { _amount.wrappedValue = newValue } }
-    private var _fee = State(wrappedValue: "")
+    var _fee = State(wrappedValue: "")
     private var fee: String { get { _fee.wrappedValue } nonmutating set { _fee.wrappedValue = newValue } }
-    private var _saved = State(wrappedValue: false)
+    var _saved = State(wrappedValue: false)
     private var saved: Bool { get { _saved.wrappedValue } nonmutating set { _saved.wrappedValue = newValue } }
     private var accounts: Accounts { Accounts.shared }
     private func cents(_ text: String) -> Int {

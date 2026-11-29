@@ -3,11 +3,11 @@ import UniformTypeIdentifiers
 
 /// iCloud 备份与同步
 struct CloudBackupView: View {
-    private var _backup = State(wrappedValue: BackupService.shared)
+    var _backup = State(wrappedValue: BackupService.shared)
     private var backup: BackupService { _backup.wrappedValue }
-    private var _showFolderPicker = State(wrappedValue: false)
+    var _showFolderPicker = State(wrappedValue: false)
     private var showFolderPicker: Bool { get { _showFolderPicker.wrappedValue } nonmutating set { _showFolderPicker.wrappedValue = newValue } }
-    private var _store = State(wrappedValue: LedgerStore.shared)
+    var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { _store.wrappedValue }
 
     var body: some View {
@@ -207,7 +207,7 @@ struct CloudBackupView: View {
 
 /// 灵动岛诊断详情
 struct IslandDiagnosticsView: View {
-    private var _liveActivity = State(wrappedValue: LiveActivityController.shared)
+    var _liveActivity = State(wrappedValue: LiveActivityController.shared)
     private var liveActivity: LiveActivityController { _liveActivity.wrappedValue }
 
     var body: some View {

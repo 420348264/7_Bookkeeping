@@ -1,30 +1,30 @@
 import SwiftUI
 
 struct ComposeView: View {
-    private var _dismiss = Environment(\.dismiss)
+    var _dismiss = Environment(\.dismiss)
     private var dismiss: DismissAction { _dismiss.wrappedValue }
-    private var _bookkeeper = State(wrappedValue: AutoBookkeeper.shared)
+    var _bookkeeper = State(wrappedValue: AutoBookkeeper.shared)
     private var bookkeeper: AutoBookkeeper { get { _bookkeeper.wrappedValue } nonmutating set { _bookkeeper.wrappedValue = newValue } }
 
-    private var _kind = State(wrappedValue: EntryKind.expense)
+    var _kind = State(wrappedValue: EntryKind.expense)
     private var kind: EntryKind { get { _kind.wrappedValue } nonmutating set { _kind.wrappedValue = newValue } }
-    private var _accountID = State(wrappedValue: "")
+    var _accountID = State(wrappedValue: "")
     private var accountID: String { get { _accountID.wrappedValue } nonmutating set { _accountID.wrappedValue = newValue } }
-    private var _showCategories = State(wrappedValue: false)
+    var _showCategories = State(wrappedValue: false)
     private var showCategories: Bool { get { _showCategories.wrappedValue } nonmutating set { _showCategories.wrappedValue = newValue } }
-    private var _amountText = State(wrappedValue: "")
+    var _amountText = State(wrappedValue: "")
     private var amountText: String { get { _amountText.wrappedValue } nonmutating set { _amountText.wrappedValue = newValue } }
-    private var _category = State(wrappedValue: Category.food)
+    var _category = State(wrappedValue: Category.food)
     private var category: Category { get { _category.wrappedValue } nonmutating set { _category.wrappedValue = newValue } }
-    private var _merchant = State(wrappedValue: "")
+    var _merchant = State(wrappedValue: "")
     private var merchant: String { get { _merchant.wrappedValue } nonmutating set { _merchant.wrappedValue = newValue } }
-    private var _note = State(wrappedValue: "")
+    var _note = State(wrappedValue: "")
     private var note: String { get { _note.wrappedValue } nonmutating set { _note.wrappedValue = newValue } }
-    private var _date = State(wrappedValue: Date())
+    var _date = State(wrappedValue: Date())
     private var date: Date { get { _date.wrappedValue } nonmutating set { _date.wrappedValue = newValue } }
-    private var _showDatePicker = State(wrappedValue: false)
+    var _showDatePicker = State(wrappedValue: false)
     private var showDatePicker: Bool { get { _showDatePicker.wrappedValue } nonmutating set { _showDatePicker.wrappedValue = newValue } }
-    private var _amountFocused = FocusState<Bool>()
+    var _amountFocused = FocusState<Bool>()
     private var amountFocused: Bool { get { _amountFocused.wrappedValue } nonmutating set { _amountFocused.wrappedValue = newValue } }
 
     private var amountCents: Int {

@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct SevenBookkeepingApp: App {
-    private var _scenePhase = Environment(\.scenePhase)
+    var _scenePhase = Environment(\.scenePhase)
     private var scenePhase: ScenePhase { _scenePhase.wrappedValue }
 
     init() {

@@ -2,9 +2,9 @@ import SwiftUI
 
 /// 三大余额：微信 / 支付宝 / 银行卡（信贷不计入）
 struct BalanceCard: View {
-    private var _accounts = State(wrappedValue: Accounts.shared)
+    var _accounts = State(wrappedValue: Accounts.shared)
     private var accounts: Accounts { _accounts.wrappedValue }
-    private var _editing = State(wrappedValue: false)
+    var _editing = State(wrappedValue: false)
     private var editing: Bool { get { _editing.wrappedValue } nonmutating set { _editing.wrappedValue = newValue } }
 
     var body: some View {

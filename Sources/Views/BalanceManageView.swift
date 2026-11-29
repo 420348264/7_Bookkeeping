@@ -2,26 +2,26 @@ import SwiftUI
 
 /// 余额管理：微信 / 支付宝 / 多张银行卡
 struct BalanceManageView: View {
-    private var _accounts = State(wrappedValue: Accounts.shared)
+    var _accounts = State(wrappedValue: Accounts.shared)
     private var accounts: Accounts { _accounts.wrappedValue }
     @Environment(\.dismiss) private var dismiss
 
-    private var _wechat = State(wrappedValue: "")
+    var _wechat = State(wrappedValue: "")
     private var wechat: String { get { _wechat.wrappedValue } nonmutating set { _wechat.wrappedValue = newValue } }
-    private var _alipay = State(wrappedValue: "")
+    var _alipay = State(wrappedValue: "")
     private var alipay: String { get { _alipay.wrappedValue } nonmutating set { _alipay.wrappedValue = newValue } }
 
-    private var _walletInitial = State(wrappedValue: [String: Int]())
+    var _walletInitial = State(wrappedValue: [String: Int]())
 
-    private var _adding = State(wrappedValue: false)
+    var _adding = State(wrappedValue: false)
     private var adding: Bool { get { _adding.wrappedValue } nonmutating set { _adding.wrappedValue = newValue } }
-    private var _newBank = State(wrappedValue: "")
+    var _newBank = State(wrappedValue: "")
     private var newBank: String { get { _newBank.wrappedValue } nonmutating set { _newBank.wrappedValue = newValue } }
-    private var _newTail = State(wrappedValue: "")
+    var _newTail = State(wrappedValue: "")
     private var newTail: String { get { _newTail.wrappedValue } nonmutating set { _newTail.wrappedValue = newValue } }
-    private var _newBalance = State(wrappedValue: "")
+    var _newBalance = State(wrappedValue: "")
     private var newBalance: String { get { _newBalance.wrappedValue } nonmutating set { _newBalance.wrappedValue = newValue } }
-    private var _editingCard = State<BankCard?>(wrappedValue: nil)
+    var _editingCard = State<BankCard?>(wrappedValue: nil)
     private var editingCard: BankCard? { get { _editingCard.wrappedValue } nonmutating set { _editingCard.wrappedValue = newValue } }
 
     var body: some View {
@@ -309,11 +309,11 @@ struct BalanceManageView: View {
 // MARK: - 编辑银行卡
 struct EditCardSheet: View {
     @Environment(\.dismiss) private var dismiss
-    private var _bank = State(wrappedValue: "")
+    var _bank = State(wrappedValue: "")
     private var bank: String { get { _bank.wrappedValue } nonmutating set { _bank.wrappedValue = newValue } }
-    private var _tail = State(wrappedValue: "")
+    var _tail = State(wrappedValue: "")
     private var tail: String { get { _tail.wrappedValue } nonmutating set { _tail.wrappedValue = newValue } }
-    private var _alias = State(wrappedValue: "")
+    var _alias = State(wrappedValue: "")
     private var alias: String { get { _alias.wrappedValue } nonmutating set { _alias.wrappedValue = newValue } }
 
     private let original: BankCard

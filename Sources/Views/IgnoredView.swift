@@ -3,7 +3,7 @@ import SwiftUI
 /// 被判定为「转账 / 收款 / 退款」而忽略的事件
 /// 目的：让用户能复核，防止误判导致漏记
 struct IgnoredListView: View {
-    private var _store = State(wrappedValue: LedgerStore.shared)
+    var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { _store.wrappedValue }
 
     var body: some View {
