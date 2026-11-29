@@ -865,6 +865,28 @@ check("手续费不明确转待核对不猜金额", acct.wechat == walletBeforeW
 _ = auditReload.ingest(withdrawal)
 check("重复未处理资金流动去重", auditReload.ignored.count == unresolvedCount + 1)
 
+print("\n── 26. 微信零钱明细页（商户在金额上方、无商户全称标签）──")
+// 单号为模拟值，不使用真实账单单号。
+let wechatZeroDetail = """
+零钱明细
+心镜文化蒸正日尚佬汤包
+-5.00
+当前状态 支付成功
+收单机构 财付通支付科技有限公司
+支付时间 2026年11月28日 06:22:07
+支付方式 零钱
+交易单号 4500000000000000000000000001
+经营单号 10140000000000000000000000000001
+零钱余额 0.02
+"""
+let wz = BillParser.parse(wechatZeroDetail).first
+check("零钱明细：金额取顶部 -5.00 而非零钱余额", wz?.amountCents == 500, "\(String(describing: wz?.amountCents))")
+check("零钱明细：商户取金额上方一行而非页面标题", wz?.merchant == "心镜文化蒸正日尚佬汤包", wz?.merchant ?? "nil")
+check("零钱明细：汤包归类为餐饮", wz?.category == .food, "\(String(describing: wz?.category))")
+check("零钱明细：来源微信且渠道零钱", wz?.source == .wechat && wz?.channel == .wechatZero, "\(String(describing: wz?.source)) \(String(describing: wz?.channel))")
+check("零钱明细：支付时间正确", wz?.hasPaidTime == true && Calendar.current.component(.day, from: wz?.date ?? base) == 28, "\(String(describing: wz?.date))")
+check("零钱明细：交易单号可用于去重", wz?.transactionID == "4500000000000000000000000001", wz?.transactionID ?? "nil")
+
 print("\n─────────────────────────────")
 print("通过 \(pass) / \(pass + fail)")
 exit(fail == 0 ? 0 : 1)

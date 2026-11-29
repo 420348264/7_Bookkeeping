@@ -45,8 +45,8 @@ enum BillParser {
         "当前状态", "交易状态", "退款时间", "到账时间", "领取时间", "收款时间", "转账时间", "支付时间", "交易时间", "付款时间", "消费时间",
         "创建时间", "订单时间", "交易类型", "商品说明", "商品名称", "商品", "商户全称", "商户名称",
         "商家名称", "付款方", "付款人", "对方户名", "转账说明", "退款说明", "收款方", "收款商户", "收单机构", "收款方式", "支付方式", "付款方式",
-        "交易单号", "商户单号", "订单号", "实付金额", "实付款", "实际付款", "支付金额",
-        "付款金额", "退款金额", "收款金额", "收入金额", "到账金额", "交易金额", "订单金额", "优惠金额", "优惠", "服务费", "金额"
+        "交易单号", "商户单号", "经营单号", "商户订单号", "订单号", "实付金额", "实付款", "实际付款", "支付金额",
+        "付款金额", "退款金额", "收款金额", "收入金额", "到账金额", "交易金额", "订单金额", "优惠金额", "优惠", "服务费", "金额", "零钱余额"
     ]
 
     static func detailLabel(_ line: String) -> String? {
@@ -130,10 +130,21 @@ enum BillParser {
         let product = field(["商品说明", "商品名称", "商品", "转账说明", "退款说明"])
         var merchant = field(["付款方", "付款人", "对方户名", "商户全称", "商户名称", "商家名称", "收款方", "收款商户"])
         if merchant.isEmpty {
-            merchant = lines.prefix(firstField).first {
-                looksLikeMerchant($0) && !["账单", "账单详情", "交易详情", "微信支付", "支付宝", "微信红包", "红包详情", "转账", "转账详情", "收款详情", "退款详情", "支付成功", "付款成功", "支付完成", "收款成功", "已收款", "已收钱", "已领取", "退款成功", "退款完成", "完成", "返回", "更多"].contains($0)
-                    && receiptAmount($0) == nil && !$0.contains("交易")
-            } ?? ""
+            let headerTitles = ["账单", "账单详情", "交易详情", "零钱明细", "明细", "支付详情", "微信支付", "支付宝", "微信红包", "红包详情", "转账", "转账详情", "收款详情", "退款详情", "支付成功", "付款成功", "支付完成", "收款成功", "已收款", "已收钱", "已领取", "退款成功", "退款完成", "完成", "返回", "更多"]
+            let headerLines = Array(lines.prefix(firstField))
+            // 微信「零钱明细」等页面商户在金额正上方，优先取金额前一行，避免把页面标题当商户。
+            if let amountIndex = headerLines.firstIndex(where: { receiptAmount($0) != nil }), amountIndex > 0 {
+                let candidate = headerLines[amountIndex - 1]
+                if looksLikeMerchant(candidate), !headerTitles.contains(candidate), receiptAmount(candidate) == nil, !candidate.contains("交易") {
+                    merchant = candidate
+                }
+            }
+            if merchant.isEmpty {
+                merchant = headerLines.first {
+                    looksLikeMerchant($0) && !headerTitles.contains($0)
+                        && receiptAmount($0) == nil && !$0.contains("交易")
+                } ?? ""
+            }
         }
         let payment = field(["收款方式", "支付方式", "付款方式"])
         // 详情页出现银行名通常只是付款卡；不能据此把微信账单判为银行卡来源。
@@ -162,13 +173,16 @@ enum BillParser {
         let category = flow == .income ? incomeCategory(text, merchant: merchant) : Category.guess(from: merchant + " " + product, merchant: merchant)
         if flow == .income && merchant.isEmpty { merchant = category.title }
         let ambiguous = Set(headerAmounts).count > 1 && explicit.isEmpty
+        let rawTransactionID = field(["交易单号", "经营单号", "商户单号", "订单号"])
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "-", with: "")
         return Parsed(amountCents: amount, source: source, category: category,
                       merchant: merchant, account: account, date: paidDate ?? now,
                       raw: text, flow: flow,
                       needsReview: merchant.isEmpty || category == .other || channel == .unknown
                           || paidDate == nil || source == .manual || ambiguous,
                       channel: channel, balanceAfter: nil, hasPaidTime: paidDate != nil, product: product,
-                      transactionID: firstMatch(#"^[A-Za-z0-9]{10,64}$"#, in: field(["交易单号"])) ?? "")
+                      transactionID: firstMatch(#"^[A-Za-z0-9]{10,64}$"#, in: rawTransactionID) ?? "")
     }
 
     /// 只接受独立金额，避免把卡尾号、日期、订单号中的数字当成钱。
