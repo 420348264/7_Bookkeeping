@@ -6,8 +6,6 @@ import UniformTypeIdentifiers
 struct CloudBackupView: View {
     var _backup = State(wrappedValue: BackupService.shared)
     private var backup: BackupService { _backup.wrappedValue }
-    var _showFolderPicker = State(wrappedValue: false)
-    private var showFolderPicker: Bool { get { _showFolderPicker.wrappedValue } nonmutating set { _showFolderPicker.wrappedValue = newValue } }
     var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { _store.wrappedValue }
 
@@ -26,10 +24,6 @@ struct CloudBackupView: View {
         .background(AppBackground())
         .navigationTitle("iCloud 备份")
         .navigationBarTitleDisplayMode(.inline)
-        // 用系统文档选择器选文件夹；SwiftUI 的 fileImporter 在此页点按无响应，改走 UIKit 兜底。
-        .sheet(isPresented: _showFolderPicker.projectedValue) {
-            FolderPickerView { url in backup.connect(url) }
-        }
     }
 
     // MARK: - 状态
@@ -100,7 +94,7 @@ struct CloudBackupView: View {
             step(3, "换手机时，在新手机上重新选同一个文件夹，账目自动恢复")
 
             Button {
-                showFolderPicker = true
+                FolderPickerPresenter.shared.present { url in backup.connect(url) }
             } label: {
                 HStack {
                     Image(systemName: "folder.badge.plus")
@@ -148,7 +142,7 @@ struct CloudBackupView: View {
             }
 
             HStack(spacing: 16) {
-                Button("更换文件夹") { showFolderPicker = true }
+                Button("更换文件夹") { FolderPickerPresenter.shared.present { url in backup.connect(url) } }
                 Button("断开") { backup.disconnect() }
                     .foregroundStyle(Theme.danger)
                 Spacer()
@@ -203,34 +197,34 @@ struct CloudBackupView: View {
     }
 }
 
-/// 文件夹选择器（系统文档选择器，选 iCloud Drive 文件夹用）
-struct FolderPickerView: UIViewControllerRepresentable {
-    var onPick: (URL) -> Void
-    @Environment(\.dismiss) private var dismiss
+/// 文件夹选择器：直接用 UIKit 弹出系统文档选择器。
+/// 之前用 SwiftUI sheet 包裹时，选中后回调/关闭不稳定（选了没反应），改走原生呈现。
+@MainActor
+final class FolderPickerPresenter: NSObject, UIDocumentPickerDelegate {
+    static let shared = FolderPickerPresenter()
+    private var onPick: ((URL) -> Void)?
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+    func present(onPick: @escaping (URL) -> Void) {
+        self.onPick = onPick
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
-        picker.delegate = context.coordinator
+        picker.delegate = self
         picker.allowsMultipleSelection = false
-        return picker
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first,
+              var top = window.rootViewController else { return }
+        while let presented = top.presentedViewController { top = presented }
+        top.present(picker, animated: true)
     }
 
-    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if let url = urls.first { onPick?(url) }
+        onPick = nil
+        controller.dismiss(animated: true)
+    }
 
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        var parent: FolderPickerView
-        init(_ parent: FolderPickerView) { self.parent = parent }
-
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            if let url = urls.first { parent.onPick(url) }
-            parent.dismiss()
-        }
-
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            parent.dismiss()
-        }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        onPick = nil
+        controller.dismiss(animated: true)
     }
 }
 
