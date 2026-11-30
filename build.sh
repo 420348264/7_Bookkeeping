@@ -184,28 +184,38 @@ cat > "$WIDGET_APPEX/zh-Hans.lproj/InfoPlist.strings" <<'LOC'
 "CFBundleDisplayName" = "7记账 灵动岛";
 LOC
 
-echo "==> 内置 ad-hoc 签名"
-xattr -cr "$APP" 2>/dev/null || true
-codesign --force --sign - --timestamp=none "$APP/PlugIns/SevenWidgets.appex" 2>&1 | sed 's/^/   /'
-xattr -cr "$APP" 2>/dev/null || true
-codesign --force --sign - --timestamp=none --entitlements "$ROOT/Seven7.entitlements" "$APP" 2>&1 | sed 's/^/   /'
-xattr -cr "$BUILD/Payload" 2>/dev/null || true
-if codesign --verify --strict "$APP" 2>/dev/null && codesign --verify --strict "$APP/PlugIns/SevenWidgets.appex" 2>/dev/null; then
-  echo "   签名校验通过（主程序 + 扩展）"
+if [ "${UNSIGNED:-0}" = "1" ]; then
+  # 纯未签名包：交给万能签 / Esign / Sideloadly 等工具用 p12 + 描述文件重签。
+  # 已带 ad-hoc 签名的包在部分重签工具里会被判定为“已有签名”而跳过或报错，故直接不签。
+  echo "==> 跳过签名（UNSIGNED=1，产出未签名包）"
+  xattr -cr "$APP" 2>/dev/null || true
+  rm -rf "$APP/_CodeSignature" "$APP/PlugIns/SevenWidgets.appex/_CodeSignature"
+  xattr -cr "$BUILD/Payload" 2>/dev/null || true
 else
-  echo "   ⚠️ 签名校验失败"
-  exit 1
+  echo "==> 内置 ad-hoc 签名"
+  xattr -cr "$APP" 2>/dev/null || true
+  codesign --force --sign - --timestamp=none "$APP/PlugIns/SevenWidgets.appex" 2>&1 | sed 's/^/   /'
+  xattr -cr "$APP" 2>/dev/null || true
+  codesign --force --sign - --timestamp=none --entitlements "$ROOT/Seven7.entitlements" "$APP" 2>&1 | sed 's/^/   /'
+  xattr -cr "$BUILD/Payload" 2>/dev/null || true
+  if codesign --verify --strict "$APP" 2>/dev/null && codesign --verify --strict "$APP/PlugIns/SevenWidgets.appex" 2>/dev/null; then
+    echo "   签名校验通过（主程序 + 扩展）"
+  else
+    echo "   ⚠️ 签名校验失败"
+    exit 1
+  fi
 fi
 
 echo "==> 打包 ipa"
+IPA_NAME="7jizhang-$VERSION.ipa"
+if [ "${UNSIGNED:-0}" = "1" ]; then IPA_NAME="7jizhang-$VERSION-unsigned.ipa"; fi
 cd "$BUILD"
-python3 "$ROOT/tools/package_ipa.py" "$BUILD/Payload" "$BUILD/7jizhang-$VERSION.ipa"
-python3 "$ROOT/tools/verify_ipa.py" "$BUILD/7jizhang-$VERSION.ipa"
+python3 "$ROOT/tools/package_ipa.py" "$BUILD/Payload" "$BUILD/$IPA_NAME"
+python3 "$ROOT/tools/verify_ipa.py" "$BUILD/$IPA_NAME"
 cd "$ROOT"
 mkdir -p "$ROOT/build"
-mkdir -p "$ROOT/build"
-cp "$BUILD/7jizhang-$VERSION.ipa" "$ROOT/build/7jizhang-$VERSION.ipa"
-cp "$BUILD/7jizhang-$VERSION.ipa" "$ROOT/7记账-$VERSION.ipa"
+cp "$BUILD/$IPA_NAME" "$ROOT/build/$IPA_NAME"
+cp "$BUILD/$IPA_NAME" "$ROOT/7记账-$IPA_NAME"
 echo ""
-echo "✅ 完成: $ROOT/7记账-$VERSION.ipa  ($(du -h "$ROOT/7记账-$VERSION.ipa" | cut -f1))"
-echo "   发布用: build/7jizhang-$VERSION.ipa"
+echo "✅ 完成: $ROOT/7记账-$IPA_NAME  ($(du -h "$ROOT/7记账-$IPA_NAME" | cut -f1))"
+echo "   发布用: build/$IPA_NAME"

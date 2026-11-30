@@ -41,6 +41,9 @@ jobs:
         run: bash tools/test.sh 2>&1 | tee parser-tests.log
 
       - name: 构建 IPA（先用 Xcode 自带 SDK，失败再用项目 SDK）
+        env:
+          # 产出纯未签名包，供万能签等工具用 p12 + 描述文件重签
+          UNSIGNED: "1"
         run: |
           set +e
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)" bash ./build.sh 2>&1 | tee build-xcode-sdk.log
