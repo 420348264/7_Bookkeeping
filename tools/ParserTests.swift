@@ -891,6 +891,48 @@ check("零钱明细：来源微信且渠道零钱", wz?.source == .wechat && wz?
 check("零钱明细：支付时间正确", wz?.hasPaidTime == true && Calendar.current.component(.day, from: wz?.date ?? base) == 28, "\(String(describing: wz?.date))")
 check("零钱明细：交易单号可用于去重", wz?.transactionID == "4500000000000000000000000001", wz?.transactionID ?? "nil")
 
+print("\n── 27. 状态栏噪音不干扰顶部商户（P1 容错）──")
+// 整页 OCR 常把状态栏时间/运营商/电量一起读进来，商户仍应取金额上方一行。
+let noisyZeroDetail = """
+22:32
+5G
+98
+零钱明细
+心镜文化蒸正日尚佬汤包
+-5.00
+当前状态 支付成功
+支付时间 2026年11月28日 06:22:07
+支付方式 零钱
+交易单号 4500000000000000000000000001
+账单服务
+收款方服务
+"""
+let nz = BillParser.parse(noisyZeroDetail).first
+check("状态栏噪音：商户仍取金额上方一行", nz?.merchant == "心镜文化蒸正日尚佬汤包", nz?.merchant ?? "nil")
+check("状态栏噪音：金额与分类不变", nz?.amountCents == 500 && nz?.category == .food, "\(String(describing: nz?.amountCents)) \(String(describing: nz?.category))")
+
+// 版式层：状态栏条目在最上方，标签/值同行配对，底部服务区标题独立成行。
+let layoutItems: [OCRLayout.Item] = [
+    .init(rect: CGRect(x: 0.05, y: 0.96, width: 0.10, height: 0.02), text: "22:32"),
+    .init(rect: CGRect(x: 0.78, y: 0.96, width: 0.06, height: 0.02), text: "5G"),
+    .init(rect: CGRect(x: 0.88, y: 0.96, width: 0.06, height: 0.02), text: "98"),
+    .init(rect: CGRect(x: 0.40, y: 0.92, width: 0.20, height: 0.025), text: "零钱明细"),
+    .init(rect: CGRect(x: 0.25, y: 0.86, width: 0.50, height: 0.025), text: "心镜文化蒸正日尚佬汤包"),
+    .init(rect: CGRect(x: 0.40, y: 0.80, width: 0.20, height: 0.04), text: "-5.00"),
+    .init(rect: CGRect(x: 0.07, y: 0.72, width: 0.15, height: 0.02), text: "当前状态"),
+    .init(rect: CGRect(x: 0.33, y: 0.72, width: 0.15, height: 0.02), text: "支付成功"),
+    .init(rect: CGRect(x: 0.07, y: 0.66, width: 0.15, height: 0.02), text: "支付时间"),
+    .init(rect: CGRect(x: 0.33, y: 0.66, width: 0.50, height: 0.02), text: "2026年11月28日 06:22:07"),
+    .init(rect: CGRect(x: 0.07, y: 0.60, width: 0.15, height: 0.02), text: "支付方式"),
+    .init(rect: CGRect(x: 0.33, y: 0.60, width: 0.08, height: 0.02), text: "零钱"),
+    .init(rect: CGRect(x: 0.07, y: 0.54, width: 0.15, height: 0.02), text: "交易单号"),
+    .init(rect: CGRect(x: 0.33, y: 0.54, width: 0.60, height: 0.02), text: "4500000000000000000000000001"),
+    .init(rect: CGRect(x: 0.07, y: 0.30, width: 0.20, height: 0.02), text: "收款方服务"),
+]
+let lz = BillParser.parse(OCRLayout.text(from: layoutItems)).first
+check("版式层：商户取金额上方一行", lz?.merchant == "心镜文化蒸正日尚佬汤包", lz?.merchant ?? "nil")
+check("版式层：金额/分类/单号正确", lz?.amountCents == 500 && lz?.category == .food && lz?.transactionID == "4500000000000000000000000001", "\(String(describing: lz?.amountCents)) \(lz?.transactionID ?? "nil")")
+
 print("\n─────────────────────────────")
 print("通过 \(pass) / \(pass + fail)")
 exit(fail == 0 ? 0 : 1)

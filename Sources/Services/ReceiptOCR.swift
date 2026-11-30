@@ -17,31 +17,75 @@ enum ReceiptOCR {
         guard let cg = CIContext().createCGImage(scaled, from: scaled.extent) else {
             return Receipt(text: "", needsReview: true)
         }
-        let firstPass = run(cg)
-        let original = firstPass.text
-        let parsed = BillParser.parse(original).first
-        if let parsed, !parsed.needsReview, !firstPass.needsReview { return Receipt(text: original, needsReview: false) }
+        var passes: [(receipt: Receipt, parsed: BillParser.Parsed?)] = []
+        func addPass(_ image: CGImage) {
+            let r = run(image)
+            passes.append((r, BillParser.parse(r.text).first))
+        }
+        addPass(cg)
+        if let parsed = passes[0].parsed, !parsed.needsReview, !passes[0].receipt.needsReview {
+            return Receipt(text: passes[0].receipt.text, needsReview: false)
+        }
         let input = CIImage(cgImage: cg)
         let enhanced = input.applyingFilter("CIColorControls", parameters: [
             kCIInputSaturationKey: 0, kCIInputContrastKey: 1.25
         ])
-        guard let secondImage = CIContext().createCGImage(enhanced, from: input.extent) else {
-            return Receipt(text: original, needsReview: firstPass.needsReview || (parsed?.needsReview ?? true))
+        if let secondImage = CIContext().createCGImage(enhanced, from: input.extent) {
+            addPass(secondImage)
+            // 裁切版：去掉状态栏与底部服务/导航区，避免噪音行干扰版式与字段配对。
+            if let cropped = cropForDetail(secondImage) { addPass(cropped) }
         }
-        let secondPass = run(secondImage)
-        let second = secondPass.text
-        let retry = BillParser.parse(second).first
         func score(_ p: BillParser.Parsed?) -> Int {
             guard let p else { return -1 }
             return (p.merchant.isEmpty ? 0 : 3) + (p.product.isEmpty ? 0 : 1)
                 + (p.hasPaidTime ? 3 : 0) + (p.channel == .unknown ? 0 : 2)
                 + (p.source == .manual ? 0 : 1) + (p.needsReview ? 0 : 3)
+                + (p.transactionID.isEmpty ? 0 : 2) + (p.category == .other ? 0 : 1)
         }
-        let conflict = parsed != nil && retry != nil && parsed?.amountCents != retry?.amountCents
-        let useRetry = score(retry) - (secondPass.needsReview ? 2 : 0) > score(parsed) - (firstPass.needsReview ? 2 : 0)
-        return Receipt(text: useRetry ? second : original,
-                       needsReview: conflict || (useRetry ? secondPass.needsReview : firstPass.needsReview)
-                         || ((useRetry ? retry?.needsReview : parsed?.needsReview) ?? true))
+        func passScore(_ i: Int) -> Int {
+            score(passes[i].parsed) - (passes[i].receipt.needsReview ? 2 : 0)
+        }
+        var best = passes.indices.max { passScore($0) < passScore($1) } ?? 0
+        // 前几遍仍不可靠时，再试深色模式反色一遍。
+        if passes[best].parsed == nil || passes[best].parsed!.needsReview {
+            let inverted = input.applyingFilter("CIColorInvert")
+            if let invertedImage = CIContext().createCGImage(inverted, from: input.extent) {
+                addPass(invertedImage)
+                best = passes.indices.max { passScore($0) < passScore($1) } ?? best
+            }
+        }
+        let conflict = Set(passes.compactMap { $0.parsed?.amountCents }).count > 1
+        let chosen = passes[best]
+        return Receipt(text: chosen.receipt.text,
+                       needsReview: conflict || chosen.receipt.needsReview
+                         || (chosen.parsed?.needsReview ?? true))
+    }
+
+    /// CGImage 坐标原点在左上：顶部约 6% 是状态栏，底部约 22% 多为服务按钮与导航区。
+    private static func cropForDetail(_ image: CGImage) -> CGImage? {
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        let rect = CGRect(x: 0, y: h * 0.06, width: w, height: h * 0.72).integral
+        return image.cropping(to: rect)
+    }
+
+    private static func isAmountLike(_ t: String) -> Bool {
+        t.range(of: "^[¥￥]?\\s*[+-]?[\\d,]+\\.\\d{2}$", options: .regularExpression) != nil
+    }
+
+    /// 取 top3 候选里最像「金额/字段标签/日期」的那个，而不是盲信 top1。
+    private static func bestCandidate(_ observation: VNRecognizedTextObservation) -> (text: String, confidence: Float)? {
+        let candidates = observation.topCandidates(3)
+        guard !candidates.isEmpty else { return nil }
+        func score(_ c: VNRecognizedText) -> Float {
+            var s = c.confidence
+            let t = c.string.trimmingCharacters(in: .whitespaces)
+            if BillParser.detailLabel(t) != nil { s += 4 }
+            if isAmountLike(t) { s += 4 }
+            if t.contains("年") && t.contains("月") { s += 2 }
+            return s
+        }
+        let best = candidates.max { score($0) < score($1) }!
+        return (best.string, best.confidence)
     }
 
     private static func run(_ image: CGImage) -> Receipt {
@@ -55,8 +99,8 @@ enum ReceiptOCR {
         do {
             try VNImageRequestHandler(cgImage: image, orientation: .up).perform([request])
             var items = (request.results ?? []).compactMap { observation -> OCRLayout.Item? in
-                guard let candidate = observation.topCandidates(1).first else { return nil }
-                return OCRLayout.Item(rect: observation.boundingBox, text: candidate.string,
+                guard let candidate = bestCandidate(observation) else { return nil }
+                return OCRLayout.Item(rect: observation.boundingBox, text: candidate.text,
                                       confidence: candidate.confidence)
             }
             items = refineFields(items, image: image)
@@ -99,7 +143,7 @@ enum ReceiptOCR {
             request.customWords = ["餐饮", "餐饮管理", "有限公司", "有限责任公司"]
             guard (try? VNImageRequestHandler(cgImage: crop).perform([request])) != nil else { continue }
             let observations = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
-            var value = observations.compactMap { $0.topCandidates(1).first?.string }.joined()
+            var value = observations.compactMap { bestCandidate($0)?.text }.joined()
             let oldValue = indices.sorted { original[$0].rect.midY > original[$1].rect.midY }
                 .map { original[$0].text }.joined()
             if label.text.hasPrefix("商品") {
@@ -116,9 +160,48 @@ enum ReceiptOCR {
             removed.formUnion(indices)
             replacements.append(OCRLayout.Item(
                 rect: CGRect(x: left, y: label.rect.minY, width: right - left, height: label.rect.height),
-                text: value, confidence: observations.compactMap { $0.topCandidates(1).first?.confidence }.min() ?? 0))
+                text: value, confidence: observations.compactMap { bestCandidate($0)?.confidence }.min() ?? 0))
         }
-        return original.indices.filter { !removed.contains($0) }.map { original[$0] } + replacements
+        var items = original.indices.filter { !removed.contains($0) }.map { original[$0] } + replacements
+        // 顶部无标签商户（如零钱明细金额上方一行）也做裁切复读。
+        if let refined = refineTopMerchant(items, image: image) { items = refined }
+        return items
+    }
+
+    /// 金额上方一行的商户没有标签，整页识别容易错字；裁切该行放大复读一遍。
+    private static func refineTopMerchant(_ items: [OCRLayout.Item], image: CGImage) -> [OCRLayout.Item]? {
+        let labelTop = items.filter { BillParser.detailLabel($0.text) != nil }.map { $0.rect.maxY }.max() ?? 0
+        let sorted = items.sorted { $0.rect.midY > $1.rect.midY }
+        guard let amountIdx = sorted.firstIndex(where: {
+            isAmountLike($0.text.trimmingCharacters(in: .whitespaces)) && $0.rect.midY > labelTop
+        }), amountIdx > 0 else { return nil }
+        let candidate = sorted[amountIdx - 1]
+        guard BillParser.detailLabel(candidate.text) == nil, !isAmountLike(candidate.text) else { return nil }
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        let r = candidate.rect
+        let x = max(0, r.minX - 0.03) * w
+        let width = min(w - x, (r.width + 0.06) * w)
+        let y = max(0, 1 - r.maxY - r.height * 0.4) * h
+        let height = min(h - y, r.height * 1.8 * h)
+        guard width > 0, height > 0,
+              let crop = image.cropping(to: CGRect(x: x, y: y, width: width, height: height).integral) else { return nil }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
+        request.usesLanguageCorrection = false
+        request.minimumTextHeight = 0.001
+        guard (try? VNImageRequestHandler(cgImage: crop).perform([request])) != nil else { return nil }
+        let observations = (request.results ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }
+        let value = observations.compactMap { bestCandidate($0)?.text }.joined()
+            .trimmingCharacters(in: .whitespaces)
+        guard value.count >= 2, !isAmountLike(value), BillParser.detailLabel(value) == nil else { return nil }
+        let old = candidate.text.trimmingCharacters(in: .whitespaces)
+        guard candidate.confidence < 0.7 || value.count >= old.count else { return nil }
+        let conf = observations.compactMap { bestCandidate($0)?.confidence }.min() ?? candidate.confidence
+        return items.map {
+            $0.rect == candidate.rect && $0.text == candidate.text
+                ? OCRLayout.Item(rect: $0.rect, text: value, confidence: conf) : $0
+        }
     }
 
     /// 按真实墨迹分行，恢复 Vision 在整段识别时忽略的单字/单数字续行。

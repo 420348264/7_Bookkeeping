@@ -533,6 +533,9 @@ enum BillParser {
         // 单号、退款说明、扫码提示等都不是商户名
         let junk = ["单号", "编号", "订单号", "流水号", "退款", "扫码", "可在支持", "账单服务", "收款方服务", "交易服务"]
         if junk.contains(where: { t.contains($0) }) { return false }
+        // 状态栏噪音（运营商标识、电量百分比）不是商户名
+        if ["5G", "4G", "3G", "LTE", "WIFI", "WI-FI"].contains(t.uppercased()) { return false }
+        if firstMatch(#"^[0-9]+%$"#, in: t) != nil { return false }
         return true
     }
 
