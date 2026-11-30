@@ -11,9 +11,15 @@ on:
       - "build.sh"
       - ".github/workflows/build-ipa.yml"
   workflow_dispatch:
+  # 白天 macOS-26 runner 抢不到机器，夜间错峰重试（UTC 时间，对应北京时间 23:00 / 01:00 / 03:00 / 05:00）
+  schedule:
+    - cron: "0 15 * * *"
+    - cron: "0 17 * * *"
+    - cron: "0 19 * * *"
+    - cron: "0 21 * * *"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -74,4 +80,14 @@ jobs:
             build-xcode-sdk.log
             build-project-sdk.log
           if-no-files-found: ignore
+
+      - name: 发布到 Release（手机可直接下载）
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "build-${{ github.run_number }}" build/*.ipa \
+            --title "未签名包 build ${{ github.run_number }}" \
+            --notes "7记账 自动构建产物 · 未签名，需用万能签等工具配合 p12 + mobileprovision 重签" \
+            --prerelease || true
           retention-days: 7
