@@ -560,7 +560,7 @@ final class LedgerStore {
         for id in payload.deletedIDs { tomb.insert(id) }
         deletedIDs = Array(tomb)
 
-        var byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        var byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var added = 0, updated = 0
 
         for var remote in payload.entries {
