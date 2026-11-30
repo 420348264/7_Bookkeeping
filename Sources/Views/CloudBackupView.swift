@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// iCloud 备份与同步
@@ -25,12 +26,9 @@ struct CloudBackupView: View {
         .background(AppBackground())
         .navigationTitle("iCloud 备份")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: _showFolderPicker.projectedValue,
-                      allowedContentTypes: [.folder],
-                      allowsMultipleSelection: false) { result in
-            if case .success(let urls) = result, let url = urls.first {
-                backup.connect(url)
-            }
+        // 用系统文档选择器选文件夹；SwiftUI 的 fileImporter 在此页点按无响应，改走 UIKit 兜底。
+        .sheet(isPresented: _showFolderPicker.projectedValue) {
+            FolderPickerView { url in backup.connect(url) }
         }
     }
 
@@ -114,7 +112,7 @@ struct CloudBackupView: View {
                 }
                 .font(.system(size: 13, weight: .medium))
                 .padding(.horizontal, 14).padding(.vertical, 12)
-                .glassEffect(.regular.tint(Theme.brand.opacity(0.18)).interactive(), in: .rect(cornerRadius: 16))
+                .glassEffect(.regular.tint(Theme.brand.opacity(0.18)), in: .rect(cornerRadius: 16))
             }
             .buttonStyle(.plain)
         }
@@ -201,6 +199,37 @@ struct CloudBackupView: View {
             Circle().fill(.secondary.opacity(0.5)).frame(width: 3, height: 3).padding(.top, 6)
             Text(t).font(.system(size: 11)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// 文件夹选择器（系统文档选择器，选 iCloud Drive 文件夹用）
+struct FolderPickerView: UIViewControllerRepresentable {
+    var onPick: (URL) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        var parent: FolderPickerView
+        init(_ parent: FolderPickerView) { self.parent = parent }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            if let url = urls.first { parent.onPick(url) }
+            parent.dismiss()
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.dismiss()
         }
     }
 }
