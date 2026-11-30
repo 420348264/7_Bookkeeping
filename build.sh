@@ -91,6 +91,16 @@ cat > "$APP/Info.plist" <<PLIST
   <key>NSSupportsLiveActivities</key><true/>
   <key>NSSupportsLiveActivitiesFrequentUpdates</key><true/>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
+  <!-- 声明 iCloud 文档容器，否则写在容器 Documents 里的备份不会出现在「文件」App 的 iCloud 云盘里 -->
+  <key>NSUbiquitousContainers</key>
+  <dict>
+    <key>iCloud.com.seven.bookkeeping</key>
+    <dict>
+      <key>NSUbiquitousContainerIsDocumentScopePublic</key><true/>
+      <key>NSUbiquitousContainerName</key><string>7记账</string>
+      <key>NSUbiquitousContainerSupportedFolderLevels</key><string>Any</string>
+    </dict>
+  </dict>
   <key>NSPhotoLibraryUsageDescription</key><string>选择账单截图，自动识别金额与商户</string>
   <key>UIStatusBarStyle</key><string>UIStatusBarStyleDefault</string>
   <key>CFBundleIcons</key>

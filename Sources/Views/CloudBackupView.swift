@@ -63,6 +63,31 @@ struct CloudBackupView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if backup.isConfigured {
+                // 诊断：文件到底写到了哪里。长按可复制，便于确认是不是写进了看不见的容器。
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 4) {
+                        Image(systemName: backup.folderIsUbiquitous ? "checkmark.icloud.fill" : "xmark.icloud")
+                            .font(.system(size: 9))
+                        Text(backup.folderIsUbiquitous ? "iCloud 云盘" : "不在 iCloud 云盘，不会同步")
+                            .font(.system(size: 9))
+                        if let bytes = backup.lastByteCount {
+                            Text("· \(bytes) B")
+                                .font(.system(size: 9, design: .monospaced))
+                        }
+                        Spacer()
+                    }
+                    .foregroundStyle(backup.folderIsUbiquitous ? Theme.mint : Theme.danger)
+
+                    Text(backup.lastFilePath ?? "尚未成功写入")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                }
+            }
+
             HStack(spacing: 10) {
                 statBox("本机账目", "\(store.entries.count)")
                 statBox("银行卡", "\(Accounts.shared.cards.count)")
@@ -119,7 +144,7 @@ struct CloudBackupView: View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
                 Button {
-                    Task { await backup.backupNow() }
+                    Task { await backup.backupNow(userInitiated: true) }
                 } label: {
                     Label("立即备份", systemImage: "arrow.up.to.line")
                         .font(.system(size: 12, weight: .semibold))
