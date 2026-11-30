@@ -203,9 +203,11 @@ struct CloudBackupView: View {
 final class FolderPickerPresenter: NSObject, UIDocumentPickerDelegate {
     static let shared = FolderPickerPresenter()
     private var onPick: ((URL) -> Void)?
+    private var handled = false
 
     func present(onPick: @escaping (URL) -> Void) {
         self.onPick = onPick
+        handled = false
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
         picker.delegate = self
         picker.allowsMultipleSelection = false
@@ -216,15 +218,28 @@ final class FolderPickerPresenter: NSObject, UIDocumentPickerDelegate {
         top.present(picker, animated: true)
     }
 
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        if let url = urls.first { onPick?(url) }
+    private func finish(_ controller: UIDocumentPickerViewController, url: URL?) {
+        guard !handled else { return }
+        handled = true
+        let callback = onPick
         onPick = nil
-        controller.dismiss(animated: true)
+        // 先关选择器，再回调连接，避免回调里的同步操作挡住关闭动画
+        controller.dismiss(animated: true) {
+            if let url { callback?(url) }
+        }
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        finish(controller, url: urls.first)
+    }
+
+    // 旧版单选回调兜底（部分系统版本只走这个）
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentAt url: URL) {
+        finish(controller, url: url)
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        onPick = nil
-        controller.dismiss(animated: true)
+        finish(controller, url: nil)
     }
 }
 

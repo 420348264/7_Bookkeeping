@@ -69,26 +69,31 @@ final class BackupService {
         folderName = url.lastPathComponent
     }
 
-    /// 用户选择了一个文件夹（fileImporter 回调）
+    /// 用户选择了一个文件夹（文件选择器回调）
     func connect(_ url: URL) {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
 
+        // 先按本会话可用连接上，即使书签保存失败也能立刻备份
+        folderURL = url
+        folderName = url.lastPathComponent
+        usingUbiquityContainer = false
+        lastSummary = "已连接，正在合并…"
+
         do {
-            let data = try url.bookmarkData(options: [],
+            // 选择器给的是安全作用域 URL，书签必须带 .withSecurityScope 才能跨启动恢复权限
+            let data = try url.bookmarkData(options: [.withSecurityScope],
                                             includingResourceValuesForKeys: nil,
                                             relativeTo: nil)
             UserDefaults.standard.set(data, forKey: bookmarkKey)
-            folderURL = url
-            folderName = url.lastPathComponent
             lastError = nil
-            lastSummary = "已连接，正在合并…"
-            Task {
-                await pull(force: true)
-                await backupNow()
-            }
         } catch {
-            lastError = "无法保存文件夹权限：\(error.localizedDescription)"
+            lastError = "文件夹已连接，但权限保存失败，下次打开 App 需重新选一次：\(error.localizedDescription)"
+        }
+
+        Task {
+            await pull(force: true)
+            await backupNow()
         }
     }
 
