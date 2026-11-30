@@ -878,6 +878,10 @@ let wechatZeroDetail = """
 交易单号 4500000000000000000000000001
 经营单号 10140000000000000000000000000001
 零钱余额 0.02
+账单服务
+对订单有疑惑 发起群收款
+申请电子凭证
+收款方服务
 """
 let wz = BillParser.parse(wechatZeroDetail).first
 check("零钱明细：金额取顶部 -5.00 而非零钱余额", wz?.amountCents == 500, "\(String(describing: wz?.amountCents))")

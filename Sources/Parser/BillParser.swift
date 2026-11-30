@@ -49,6 +49,9 @@ enum BillParser {
         "付款金额", "退款金额", "收款金额", "收入金额", "到账金额", "交易金额", "订单金额", "优惠金额", "优惠", "服务费", "金额", "零钱余额"
     ]
 
+    /// 页面底部服务区标题，不是字段行：「收款方服务」不能被当成「收款方」字段、取到「服务」当商户。
+    static let serviceSectionHeaders = ["收款方服务", "账单服务", "交易服务"]
+
     static func detailLabel(_ line: String) -> String? {
         detailLabels.sorted { $0.count > $1.count }.first { line.hasPrefix($0) }
     }
@@ -90,12 +93,12 @@ enum BillParser {
             guard acceptable(value, relaxed: true), looksLikeMerchant(value),
                   extractFullDateTime(value) == nil, receiptAmount(value) == nil,
                   extractChannel(value, source: .manual) == .unknown,
-                  !["支付成功", "交易成功", "付款成功", "交易服务", "账单服务"].contains(value) else { return false }
+                  !["支付成功", "交易成功", "付款成功", "交易服务", "账单服务", "收款方服务", "服务"].contains(value) else { return false }
             return true
         }
         // 同行字段最可靠；拆行时按类型约束取值，不再按字符串长度盲选。
         for (index, line) in lines.enumerated() {
-            guard let label = detailLabel(line) else { continue }
+            guard let label = detailLabel(line), !serviceSectionHeaders.contains(line) else { continue }
             var value = valueAfterLabel(line, label)
             if ["商户全称", "商户名称", "商家名称"].contains(label), index + 1 < lines.count {
                 let continuation = lines[index + 1]
@@ -111,7 +114,7 @@ enum BillParser {
             if !value.isEmpty { fields[label] = value }
         }
         for (i, line) in lines.enumerated() {
-            guard let label = detailLabel(line), fields[label] == nil else { continue }
+            guard let label = detailLabel(line), !serviceSectionHeaders.contains(line), fields[label] == nil else { continue }
             let candidates = [i + 1, i - 1].filter { lines.indices.contains($0) }
                 .map { lines[$0] }.filter { valid($0, for: label) && !fields.values.contains($0) }
             if let value = candidates.max(by: { score($0) < score($1) }) { fields[label] = value }
@@ -129,6 +132,8 @@ enum BillParser {
 
         let product = field(["商品说明", "商品名称", "商品", "转账说明", "退款说明"])
         var merchant = field(["付款方", "付款人", "对方户名", "商户全称", "商户名称", "商家名称", "收款方", "收款商户"])
+        // 服务区标题被误当字段时取到的「服务」不是商户，清掉后走金额上方一行的兜底。
+        if serviceSectionHeaders.contains(merchant) || merchant == "服务" { merchant = "" }
         if merchant.isEmpty {
             let headerTitles = ["账单", "账单详情", "交易详情", "零钱明细", "明细", "支付详情", "微信支付", "支付宝", "微信红包", "红包详情", "转账", "转账详情", "收款详情", "退款详情", "支付成功", "付款成功", "支付完成", "收款成功", "已收款", "已收钱", "已领取", "退款成功", "退款完成", "完成", "返回", "更多"]
             let headerLines = Array(lines.prefix(firstField))
@@ -423,7 +428,7 @@ enum BillParser {
     private static let merchantPatterns: [String] = [
         // 「商户全称」「商户名称」优先，值可能在下一行
         #"商户(?:全称|名称)[\s:：]*([^\n,。]{2,40})"#,
-        #"收款方\s*:?\s*([^\n,。]+)"#,
+        #"收款方(?!服务)\s*:?\s*([^\n,。]+)"#,
         #"商户\s*:?\s*([^\n,。]+)"#,
         #"支付对象\s*:?\s*([^\n,。]+)"#,
         #"收款商户\s*:?\s*([^\n,。]+)"#,
@@ -451,7 +456,8 @@ enum BillParser {
                   let r = line.range(of: label) else { return false }
             let after = String(line[r.upperBound...])
                 .trimmingCharacters(in: CharacterSet(charactersIn: " :：\t"))
-            return !bannedAfter.contains { after.hasPrefix($0) }
+            // 「收款方服务」是服务区标题，标签后只剩「服务」时不是字段行
+            return after != "服务" && !bannedAfter.contains { after.hasPrefix($0) }
         }
 
         for (i, line) in lines.enumerated() {
@@ -494,6 +500,7 @@ enum BillParser {
     /// 候选值是否可接受
     private static func acceptable(_ t: String, relaxed: Bool) -> Bool {
         guard t.count >= 2, t.count <= 40 else { return false }
+        if ["服务", "收款方服务", "账单服务", "交易服务"].contains(t) { return false }
         if isFieldLabel(t) { return false }
         if t.allSatisfy({ $0.isNumber }) { return false }          // 纯数字
         if t.contains("单号") || t.contains("退款") || t.contains("扫码") { return false }
@@ -524,7 +531,7 @@ enum BillParser {
         if t.contains("储蓄卡") || t.contains("信用卡") || t.contains("借记卡") { return false }
         if t.contains("银行") && t.contains("(") { return false }
         // 单号、退款说明、扫码提示等都不是商户名
-        let junk = ["单号", "编号", "订单号", "流水号", "退款", "扫码", "可在支持", "账单服务"]
+        let junk = ["单号", "编号", "订单号", "流水号", "退款", "扫码", "可在支持", "账单服务", "收款方服务", "交易服务"]
         if junk.contains(where: { t.contains($0) }) { return false }
         return true
     }
