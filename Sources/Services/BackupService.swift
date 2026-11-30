@@ -2,12 +2,11 @@ import Foundation
 import UIKit
 import Observation
 
-/// iCloud Drive 文件夹备份 / 同步
+/// iCloud 备份 / 同步（双模式）
 ///
-/// 说明：免费签名无法申请 iCloud 容器 entitlement（CloudKit / iCloud Documents），
-/// 所以这里用「用户选择一个 iCloud Drive 文件夹 + 安全作用域书签」的方式：
-/// - 文件真实存放在 iCloud Drive，会自动上传到云端
-/// - 换手机后重新选一次同一文件夹即可自动合并恢复
+/// - 签名带 iCloud 权限时：自动用 App 的 iCloud 容器（Documents）备份，无需选文件夹
+/// - 没有权限时（免费签名等）：用「用户选择一个 iCloud Drive 文件夹 + 安全作用域书签」的方式，
+///   文件真实存放在 iCloud Drive，会自动上传到云端；换手机后重新选一次同一文件夹即可恢复
 @MainActor
 @Observable
 final class BackupService {
@@ -18,6 +17,8 @@ final class BackupService {
     private(set) var lastError: String?
     private(set) var lastSummary: String?
     private(set) var isWorking = false
+    /// 是否正在用 App 的 iCloud 容器自动备份（签名带 iCloud 权限时为 true）
+    private(set) var usingUbiquityContainer = false
 
     var isConfigured: Bool { folderURL != nil }
 
@@ -35,6 +36,25 @@ final class BackupService {
         LedgerStore.shared.onDataChanged = {
             Task { @MainActor in BackupService.shared.scheduleBackup() }
         }
+        // 签名带 iCloud 权限时，自动改用 App 的 iCloud 容器，无需选文件夹
+        Task {
+            if let docs = await Task.detached(priority: .utility, operation: { Self.ubiquityDocumentsURL() }).value {
+                folderURL = docs
+                folderName = "iCloud 自动备份"
+                usingUbiquityContainer = true
+                lastSummary = "已连接，正在合并…"
+                await pull(force: true)
+                await backupNow()
+            }
+        }
+    }
+
+    /// iCloud 容器的 Documents 目录（无 iCloud 权限或未登录 iCloud 时为 nil）
+    private nonisolated static func ubiquityDocumentsURL() -> URL? {
+        guard let container = FileManager.default.url(forUbiquityContainerIdentifier: nil) else { return nil }
+        let docs = container.appendingPathComponent("Documents", isDirectory: true)
+        try? FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
+        return docs
     }
 
     // MARK: - 书签
@@ -76,6 +96,7 @@ final class BackupService {
         UserDefaults.standard.removeObject(forKey: bookmarkKey)
         folderURL = nil
         folderName = nil
+        usingUbiquityContainer = false
         lastSummary = nil
         lastError = nil
     }
@@ -152,6 +173,8 @@ final class BackupService {
         let loaded: SyncPayload? = withFolder { folder -> SyncPayload? in
             let url = folder.appendingPathComponent(Self.fileName)
             guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            // iCloud 容器里的文件可能还没下载到本机，先触发下载再读
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
             let data = try Data(contentsOf: url)
             return try Self.decoder.decode(SyncPayload.self, from: data)
         } ?? nil

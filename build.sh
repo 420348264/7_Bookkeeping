@@ -178,7 +178,7 @@ echo "==> 内置 ad-hoc 签名"
 xattr -cr "$APP" 2>/dev/null || true
 codesign --force --sign - --timestamp=none "$APP/PlugIns/SevenWidgets.appex" 2>&1 | sed 's/^/   /'
 xattr -cr "$APP" 2>/dev/null || true
-codesign --force --sign - --timestamp=none "$APP" 2>&1 | sed 's/^/   /'
+codesign --force --sign - --timestamp=none --entitlements "$ROOT/Seven7.entitlements" "$APP" 2>&1 | sed 's/^/   /'
 xattr -cr "$BUILD/Payload" 2>/dev/null || true
 if codesign --verify --strict "$APP" 2>/dev/null && codesign --verify --strict "$APP/PlugIns/SevenWidgets.appex" 2>/dev/null; then
   echo "   签名校验通过（主程序 + 扩展）"

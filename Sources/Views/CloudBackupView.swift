@@ -163,7 +163,7 @@ struct CloudBackupView: View {
             bullet("同一笔账按修改时间取最新，不会重复")
             bullet("删除的账目会在所有设备上一起删除，不会复活")
             bullet("换手机后余额也会一并恢复")
-            Text("说明：免费签名无法申请 iCloud 容器权限，所以需要你手动选一个文件夹。文件真实存在于 iCloud Drive，会自动上传云端。")
+            Text("说明：签名带 iCloud 权限时自动用 App 的 iCloud 容器备份，无需选文件夹；没有权限时手动选一个 iCloud 云盘文件夹，文件同样存在 iCloud Drive 里自动同步。")
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
