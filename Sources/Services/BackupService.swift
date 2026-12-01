@@ -140,6 +140,11 @@ final class BackupService {
         }
     }
 
+    /// Surface non-backup errors (e.g. folder picker failure) in the same red banner.
+    func note(_ message: String) {
+        lastError = message
+    }
+
     func disconnect() {
         UserDefaults.standard.removeObject(forKey: bookmarkKey)
         folderURL = nil

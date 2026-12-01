@@ -8,6 +8,7 @@ struct CloudBackupView: View {
     private var backup: BackupService { _backup.wrappedValue }
     var _store = State(wrappedValue: LedgerStore.shared)
     private var store: LedgerStore { _store.wrappedValue }
+    @State private var showFolderPicker = false
 
     var body: some View {
         ScrollView {
@@ -24,6 +25,18 @@ struct CloudBackupView: View {
         .background(AppBackground())
         .navigationTitle("iCloud 备份")
         .navigationBarTitleDisplayMode(.inline)
+        // Let SwiftUI present the picker so UIKit owns the presentation context.
+        // Manual presentation from rootViewController made the Open button unresponsive.
+        .fileImporter(isPresented: $showFolderPicker,
+                      allowedContentTypes: [.folder],
+                      allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { backup.connect(url) }
+            case .failure(let error):
+                backup.note("选择文件夹失败：\(error.localizedDescription)")
+            }
+        }
     }
 
     // MARK: - 状态
@@ -119,7 +132,7 @@ struct CloudBackupView: View {
             step(3, "换手机时，在新手机上重新选同一个文件夹，账目自动恢复")
 
             Button {
-                FolderPickerPresenter.shared.present { url in backup.connect(url) }
+                showFolderPicker = true
             } label: {
                 HStack {
                     Image(systemName: "folder.badge.plus")
@@ -167,7 +180,7 @@ struct CloudBackupView: View {
             }
 
             HStack(spacing: 16) {
-                Button("更换文件夹") { FolderPickerPresenter.shared.present { url in backup.connect(url) } }
+                Button("更换文件夹") { showFolderPicker = true }
                 Button("断开") { backup.disconnect() }
                     .foregroundStyle(Theme.danger)
                 Spacer()
@@ -219,52 +232,6 @@ struct CloudBackupView: View {
             Text(t).font(.system(size: 11)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-    }
-}
-
-/// 文件夹选择器：直接用 UIKit 弹出系统文档选择器。
-/// 之前用 SwiftUI sheet 包裹时，选中后回调/关闭不稳定（选了没反应），改走原生呈现。
-@MainActor
-final class FolderPickerPresenter: NSObject, UIDocumentPickerDelegate {
-    static let shared = FolderPickerPresenter()
-    private var onPick: ((URL) -> Void)?
-    private var handled = false
-
-    func present(onPick: @escaping (URL) -> Void) {
-        self.onPick = onPick
-        handled = false
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
-        picker.delegate = self
-        picker.allowsMultipleSelection = false
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first,
-              var top = window.rootViewController else { return }
-        while let presented = top.presentedViewController { top = presented }
-        top.present(picker, animated: true)
-    }
-
-    private func finish(_ controller: UIDocumentPickerViewController, url: URL?) {
-        guard !handled else { return }
-        handled = true
-        let callback = onPick
-        onPick = nil
-        // 先关选择器，再回调连接，避免回调里的同步操作挡住关闭动画
-        controller.dismiss(animated: true) {
-            if let url { callback?(url) }
-        }
-    }
-
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        finish(controller, url: urls.first)
-    }
-
-    // 旧版单选回调兜底（部分系统版本只走这个）
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentAt url: URL) {
-        finish(controller, url: url)
-    }
-
-    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        finish(controller, url: nil)
     }
 }
 
