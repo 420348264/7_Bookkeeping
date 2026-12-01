@@ -90,4 +90,3 @@ jobs:
             --title "未签名包 build ${{ github.run_number }}" \
             --notes "7记账 自动构建产物 · 未签名，需用万能签等工具配合 p12 + mobileprovision 重签" \
             --prerelease || true
-          retention-days: 7
