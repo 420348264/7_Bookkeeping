@@ -214,6 +214,22 @@ struct SettingsView: View {
 
             Divider().padding(.leading, 48).opacity(0.35)
 
+            Button { exportJSON() } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "doc.badge.arrow.up").foregroundStyle(Theme.brand)
+                        .frame(width: 22)
+                    Text("导出备份 JSON")
+                    Spacer()
+                    Text("可恢复")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                .font(.system(size: 14))
+                .padding(.horizontal, 16).padding(.vertical, 14)
+            }
+            .buttonStyle(.plain)
+
+            Divider().padding(.leading, 48).opacity(0.35)
+
             Button { exportCSV() } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.mint)
@@ -415,6 +431,20 @@ struct SettingsView: View {
             }
         }
         .glassEffect(.regular, in: .rect(cornerRadius: 22))
+    }
+
+    /// 导出与 iCloud 备份同格式的 JSON（7jizhang-backup.json）。
+    /// 走系统分享面板，不依赖文件夹选择器：iOS 26 上选择器选不了文件夹时的兜底。
+    private func exportJSON() {
+        let payload = LedgerStore.shared.exportPayload()
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(payload) else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("7jizhang-backup.json")
+        try? data.write(to: url, options: .atomic)
+        exportURL = url
+        showShare = true
     }
 
     private func exportCSV() {
